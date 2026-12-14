@@ -1,6 +1,7 @@
 const { test, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
+const { readFileSync } = require("node:fs");
 const { createHash } = require("node:crypto");
 const handler = require("../api/cms-auth.js");
 const originalFetch = global.fetch;
@@ -25,8 +26,8 @@ async function request(url, cookie, method = "GET") {
   return res;
 }
 
-async function start() {
-  const res = await request("/api/cms-auth?provider=github&scope=repo&site_id=evil.example");
+async function start(admin = false) {
+  const res = await request("/api/cms-auth?provider=github&scope=repo&site_id=evil.example" + (admin ? "&login=admin" : ""));
   return { res, url: new URL(res.headers.location), cookie: res.headers["set-cookie"].split(";")[0] };
 }
 
@@ -69,8 +70,8 @@ test("denied authorization returns a controlled popup error and clears the cooki
   assert.match(res.body, /authorization:github:error:/);
 });
 
-async function complete(login = "Enes-Balaban17", push = true) {
-  const { cookie, url } = await start();
+async function complete(login = "Enes-Balaban17", push = true, admin = false) {
+  const { cookie, url } = await start(admin);
   const calls = [];
   global.fetch = async (url, options) => {
     calls.push({ url, options });
@@ -124,4 +125,66 @@ test("upstream failures do not leak errors, secrets, or tokens", async () => {
   const res = await request(`/api/cms-auth?code=test&state=${url.searchParams.get("state")}`, cookie);
   assert.equal(res.statusCode, 502);
   assert.doesNotMatch(res.body, /test-secret|provider failure/);
+});
+
+test("standalone GitHub login creates a signed admin session without exposing a token", async () => {
+  assert.equal((await request("/api/cms-auth?session=1")).statusCode, 401);
+  const { res } = await complete("Enes-Balaban17", true, true);
+  assert.equal(res.statusCode, 302);
+  assert.equal(res.headers.location, "https://enesbalaban.dev/admin/index.html");
+  assert.doesNotMatch(res.body, /unit-test-user-token/);
+  const cookie = res.headers["set-cookie"][1].split(";")[0];
+  const signedIn = await request("/api/cms-auth?session=1", cookie);
+  assert.equal(signedIn.statusCode, 200);
+  assert.deepEqual(JSON.parse(signedIn.body), { user: { login: "Enes-Balaban17" } });
+  const value = cookie.split("=")[1].split(".")[0];
+  const forged = cookie.replace(value, Buffer.from(JSON.stringify({ login: "Enes-Balaban17", expires: Date.now() + 999999999 })).toString("base64url"));
+  assert.equal((await request("/api/cms-auth?session=1", forged)).statusCode, 401);
+  const oldSecret = process.env.CMS_GITHUB_CLIENT_SECRET;
+  process.env.CMS_GITHUB_CLIENT_SECRET = "rotated-secret";
+  assert.equal((await request("/api/cms-auth?session=1", cookie)).statusCode, 401);
+  process.env.CMS_GITHUB_CLIENT_SECRET = oldSecret;
+});
+
+test("logout requires the site origin and expires only the admin session cookie", async () => {
+  const res = { statusCode: 200, headers: {}, setHeader(key, value) { this.headers[key.toLowerCase()] = value; }, end() {} };
+  await handler({ url: "/api/cms-auth?logout=1", method: "POST", headers: { origin: "https://evil.example" } }, res);
+  assert.equal(res.statusCode, 403);
+  await handler({ url: "/api/cms-auth?logout=1", method: "POST", headers: { origin: "https://enesbalaban.dev" } }, res);
+  assert.equal(res.statusCode, 204);
+  assert.match(res.headers["set-cookie"], /__Host-portfolio-admin=.*Max-Age=0/);
+});
+
+test("dashboard uses GitHub without creating a Supabase client and shows bounded failures", async () => {
+  const source = readFileSync(require.resolve("../admin/admin-auth.js"), "utf8");
+  for (const status of [200, 401, 503]) {
+    const classes = new Set(["admin-protected"]);
+    const redirects = [];
+    const events = [];
+    const loading = { textContent: "Checking admin session...", appendChild() {} };
+    const window = {
+      location: { pathname: "/admin/index.html", href: "https://enesbalaban.dev/admin/index.html", replace: value => redirects.push(value) },
+      dispatchEvent: event => events.push(event)
+    };
+    const document = {
+      body: { classList: { contains: key => classes.has(key), add: key => classes.add(key), remove: key => classes.delete(key) } },
+      querySelectorAll: () => [], querySelector: () => loading,
+      createElement: () => ({}), addEventListener() {}
+    };
+    vm.runInNewContext(source, {
+      window, document, AbortSignal, URLSearchParams, URL, setTimeout, clearTimeout,
+      CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
+      console: { error() {} },
+      fetch: async url => { assert.equal(url, "/api/cms-auth?session=1"); return { status, ok: status === 200, json: async () => ({ user: { login: "Enes-Balaban17" } }) }; }
+    });
+    await window.AdminAuth.requireAuth();
+    if (status === 200) {
+      assert.equal(classes.has("is-authenticated"), true);
+      assert.equal(events[0].detail.client, null);
+    } else {
+      assert.equal(classes.has("is-authenticated"), false);
+      if (status === 401) assert.match(redirects[0], /^login.html\?/);
+      else assert.match(loading.textContent, /Sign-in could not complete/);
+    }
+  }
 });

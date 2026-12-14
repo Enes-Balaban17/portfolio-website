@@ -101,7 +101,7 @@ Then open `http://127.0.0.1:8080/admin/cms.html`. CMS saves modify repository fi
 
 Collection fields and media rules are documented in [CMS Content Model](docs/CMS_CONTENT_MODEL.md).
 
-Production editing uses GitHub sign-in after the existing Supabase admin login.
+Production dashboard access and editing use GitHub sign-in. Private messages use a separate Supabase login.
 See [Vercel Admin Setup](docs/VERCEL_ADMIN_SETUP.md) for OAuth configuration and publishing.
 
 ## Validation

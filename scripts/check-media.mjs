@@ -22,9 +22,12 @@ function verifyReference(sourceFile, reference) {
   const cleaned = cleanReference(reference);
   if (!cleaned || isExternal(cleaned)) return;
 
-  const absolutePath = cleaned.startsWith("/")
+  let absolutePath = cleaned.startsWith("/")
     ? resolve(repositoryRoot, cleaned.slice(1))
     : resolve(dirname(sourceFile), cleaned);
+  if (cleaned.startsWith("/api/") && !extname(cleaned) && existsSync(absolutePath + ".js")) {
+    absolutePath += ".js";
+  }
   const remainsInsideRepository = absolutePath === repositoryRoot
     || absolutePath.startsWith(repositoryRoot + "\\")
     || absolutePath.startsWith(repositoryRoot + "/");
@@ -76,7 +79,7 @@ for (const sourceFile of [
   scanHtml(sourceFile);
 }
 
-for (const filename of ["login.html", "index.html", "new-content.html", "messages.html", "cms.html"]) {
+for (const filename of ["login.html", "supabase-login.html", "index.html", "new-content.html", "messages.html", "cms.html"]) {
   scanHtml(resolve(repositoryRoot, "admin", filename));
 }
 

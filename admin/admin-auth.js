@@ -9,6 +9,36 @@
   };
   var adminConfig = Object.assign({}, defaultAdminConfig, window.PORTFOLIO_ADMIN_CONFIG || {});
   var supabaseClient = null;
+  var useGitHub = !/\/(messages|supabase-login)\.html$/.test(window.location.pathname);
+
+  function githubSession() {
+    return fetch("/api/cms-auth?session=1", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(12000) })
+      .then(function (response) {
+        if (response.status === 401) return null;
+        if (!response.ok) throw new Error("GitHub admin sign-in is unavailable. Please try again.");
+        return response.json();
+      });
+  }
+
+  function showAuthError(error) {
+    var target = document.querySelector(".admin-auth-loading") || document.querySelector("[data-admin-login-status]");
+    if (target) {
+      target.textContent = "Sign-in could not complete. Check your connection and try again. ";
+      var retry = document.createElement("a");
+      retry.href = useGitHub ? "login.html" : "supabase-login.html";
+      retry.textContent = "Return to sign-in";
+      target.appendChild(retry);
+    }
+    console.error("Admin sign-in failed.", error);
+  }
+
+  function boundedSession() {
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () { reject(new Error("Session check timed out")); }, 12000);
+      Promise.resolve().then(function () { return getClient().auth.getSession(); })
+        .then(resolve, reject).finally(function () { clearTimeout(timer); });
+    });
+  }
 
   function getClient() {
     if (supabaseClient) {
@@ -47,7 +77,7 @@
   }
 
   function loginUrl() {
-    return "login.html?redirect=" + encodeURIComponent(window.location.href);
+    return (useGitHub ? "login.html" : "supabase-login.html") + "?redirect=" + encodeURIComponent(window.location.href);
   }
 
   function dashboardUrl() {
@@ -90,7 +120,7 @@
 
     window.dispatchEvent(new CustomEvent("admin:authenticated", {
       detail: {
-        client: getClient(),
+        client: useGitHub ? null : getClient(),
         config: adminConfig,
         session: session
       }
@@ -115,7 +145,15 @@
   }
 
   function requireAuth() {
-    return getClient().auth.getSession()
+    if (useGitHub) {
+      return githubSession().then(function (result) {
+        if (!result) { redirectToLogin(); return null; }
+        var session = { user: { email: result.user.login } };
+        revealProtectedContent(session);
+        return { session: session };
+      }).catch(showAuthError);
+    }
+    return boundedSession()
       .then(function (sessionResponse) {
         if (sessionResponse.error) {
           throw sessionResponse.error;
@@ -139,8 +177,7 @@
         };
       })
       .catch(function (error) {
-        console.error("Admin session verification failed.", error);
-        redirectToLogin();
+        showAuthError(error);
         return null;
       });
   }
@@ -149,6 +186,14 @@
     document.querySelectorAll("[data-admin-logout]").forEach(function (button) {
       button.addEventListener("click", function () {
         button.disabled = true;
+        if (useGitHub) {
+          fetch("/api/cms-auth?logout=1", { method: "POST", credentials: "same-origin", signal: AbortSignal.timeout(12000) })
+            .then(function (response) {
+              if (!response.ok) throw new Error("Logout failed");
+              window.location.replace("login.html");
+            }).catch(function (error) { button.disabled = false; showAuthError(error); });
+          return;
+        }
         getClient().auth.signOut().catch(function (error) {
           console.error("Admin logout failed.", error);
         }).finally(function () {
@@ -172,7 +217,7 @@
       setStatus(status, "This account is signed in, but it is not configured as an allowed admin.", "error");
     }
 
-    getClient().auth.getSession().then(function (sessionResponse) {
+    boundedSession().then(function (sessionResponse) {
       var adminSession = sessionResponse.data && sessionResponse.data.session;
       if (adminSession && isAllowedAdminEmail(adminSession.user && adminSession.user.email)) {
         window.location.replace(dashboardUrl());
@@ -228,6 +273,11 @@
   };
 
   document.addEventListener("DOMContentLoaded", function () {
+    if (useGitHub && document.body.classList.contains("admin-login-page")) {
+      githubSession().then(function (session) {
+        if (session) window.location.replace(dashboardUrl());
+      }).catch(showAuthError);
+    }
     initLoginForm();
     initLogout();
 
