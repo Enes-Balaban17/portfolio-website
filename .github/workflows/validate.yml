@@ -27,3 +27,6 @@ jobs:
 
       - name: Validate content, secrets, and media
         run: npm run check
+
+      - name: Verify CMS OAuth security boundaries
+        run: npm run test:cms-auth

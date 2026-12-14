@@ -32,9 +32,9 @@ python -m http.server 8080 --bind 127.0.0.1
 
 ## Merge and Deploy
 
-Netlify deploys from `main`. After the pull request is merged, confirm the production deploy completes and smoke-test `https://enesbalaban.dev/`.
+Vercel deploys from `main`. After the pull request is merged, confirm the production deploy completes and smoke-test `https://enesbalaban.dev/`.
 
-If a deploy appears stale, trigger a clear-cache deploy from the Netlify dashboard.
+If a deploy appears stale, redeploy from Vercel. See [Vercel Admin Setup](VERCEL_ADMIN_SETUP.md) for CMS authentication.
 
 ## Tagging
 
