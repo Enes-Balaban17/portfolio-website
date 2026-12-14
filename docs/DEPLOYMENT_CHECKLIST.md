@@ -28,10 +28,12 @@ Use this checklist for production changes and tagged releases.
 - [ ] Edge Function secrets and allowed origins are configured outside Git.
 - [ ] CMS changes still receive normal Git review before deployment.
 
-## Netlify
+## Vercel
 
 - [ ] Production deploys from `main` with repository root as the publish directory.
 - [ ] No build command is required.
+- [ ] Production OAuth credentials are configured and the owner can sign in to CMS.
+- [ ] A CMS save triggers a successful production deployment.
 - [ ] The custom domain uses HTTPS.
 - [ ] The deploy preview is checked before merge.
 - [ ] The production domain is smoke-tested after merge.

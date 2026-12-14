@@ -1,8 +1,12 @@
 local_backend: true
 
 backend:
-  name: git-gateway
+  name: github
+  repo: Enes-Balaban17/portfolio-website
   branch: main
+  base_url: https://enesbalaban.dev
+  auth_endpoint: api/cms-auth
+  auth_scope: public_repo
 
 media_folder: "assets/uploads"
 public_folder: "assets/uploads"

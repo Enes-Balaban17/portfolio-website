@@ -9,10 +9,8 @@
     <link rel="stylesheet" href="admin.css?v=20260701-small-ui">
     <link href="config.yml" type="text/yaml" rel="cms-config-url">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.108.2/dist/umd/supabase.min.js"></script>
-    <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
     <script src="admin-auth.js" defer></script>
-    <script src="../js/netlify-identity-flow.js?v=20260701-recovery-flow" defer></script>
-    <script src="cms-login.js?v=20260701-small-ui" defer></script>
+    <script src="cms-login.js?v=20261214-github" defer></script>
   </head>
   <body class="admin-page admin-protected admin-cms-page">
     <div class="admin-auth-loading" role="status" aria-live="polite">Checking admin session...</div>
@@ -35,7 +33,7 @@
         <div>
           <p class="admin-eyebrow">CMS</p>
           <h1>Content Management</h1>
-          <p class="admin-intro">Supabase Auth unlocks this admin hub. Decap CMS uses a separate Netlify Identity login for production content editing.</p>
+          <p class="admin-intro">Use your admin account to open the dashboard, then sign in with GitHub to edit and publish content.</p>
         </div>
       </header>
 
@@ -46,11 +44,8 @@
             <h2 id="cms-sign-in-title">Decap CMS sign-in</h2>
           </div>
         </div>
-        <p>On the deployed site, use the email and password from your Netlify Identity invitation. Your GitHub password and Supabase admin credentials do not authenticate Decap CMS.</p>
+        <p>Choose Login with GitHub in the editor below and use your portfolio owner's GitHub account. Saving content creates a repository commit; Vercel then publishes the updated site.</p>
         <p class="admin-status" data-cms-status data-state="loading" role="status" aria-live="polite">Preparing Decap CMS...</p>
-        <div class="admin-widget-actions">
-          <button class="admin-button admin-button-secondary" id="open-netlify-identity-login" type="button">Open Netlify Identity login</button>
-        </div>
       </section>
     </main>
   </body>

@@ -20,7 +20,7 @@ A lightweight personal portfolio for software projects, technical notes, certifi
 - [x] Resume page and downloadable CV
 - [x] Contact message modal
 - [x] Local Decap CMS workflow
-- [x] Netlify production deployment
+- [x] Vercel production deployment
 - [x] Repository content, media, and secret checks
 - [x] Page-specific SEO, social metadata, sitemap, and crawler controls
 - [x] Automated SEO validation
@@ -100,6 +100,9 @@ npx decap-server
 Then open `http://127.0.0.1:8080/admin/cms.html`. CMS saves modify repository files; they do not commit or push changes automatically. Review the diff and run validation before publishing.
 
 Collection fields and media rules are documented in [CMS Content Model](docs/CMS_CONTENT_MODEL.md).
+
+Production editing uses GitHub sign-in after the existing Supabase admin login.
+See [Vercel Admin Setup](docs/VERCEL_ADMIN_SETUP.md) for OAuth configuration and publishing.
 
 ## Validation
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const textExtensions = new Set([
-  ".css", ".diff", ".example", ".html", ".js", ".json", ".md", ".mjs",
+  ".cjs", ".css", ".diff", ".example", ".html", ".js", ".json", ".md", ".mjs",
   ".toml", ".ts", ".txt", ".yaml", ".yml"
 ]);
 const findings = [];
