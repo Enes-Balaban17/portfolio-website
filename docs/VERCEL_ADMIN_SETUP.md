@@ -1,6 +1,7 @@
 # Admin on Vercel
 
-The admin dashboard and private inbox still use Supabase Auth and database RLS.
+The admin dashboard uses a signed, HttpOnly GitHub login session (eight hours).
+The private inbox separately uses Supabase Auth and database RLS.
 Decap uses GitHub OAuth to edit `Enes-Balaban17/portfolio-website` on `main`.
 GitHub authorization is separate from Supabase login and the Vercel Git integration.
 
@@ -19,13 +20,20 @@ GitHub authorization is separate from Supabase login and the Vercel Git integrat
 
 ## Editing
 
-Open <https://enesbalaban.dev/admin/>, log in with the existing Supabase admin
-credentials, then open CMS. Choose **Login with GitHub** and authorize the app
+Open <https://enesbalaban.dev/admin/> and choose **Login with GitHub**. Then open
+CMS and choose **Login with GitHub** in the editor. Authorize the app
 using `Enes-Balaban17`. The server checks the GitHub account and repository write
 permission before handing the editor its user token. The scope is `public_repo`
 because the portfolio is public. GitHub OAuth scopes cover public repositories
 generally, not just this repository. Revoke this app in GitHub settings if
 editor access needs to be revoked.
+
+The dashboard session contains only a signed owner identity and expiry, never
+the GitHub access token. Signing out clears that session; sign out of Decap
+separately to clear the editor's locally stored authorization. Rotating the
+OAuth client secret invalidates dashboard sessions. Private messages use
+`/admin/supabase-login.html`; if the Supabase project is paused or deleted,
+restore it or configure the replacement before attempting inbox access.
 
 Saving a collection or upload commits to `main` and triggers Vercel. Wait for a
 successful production deployment before checking the public page. The local

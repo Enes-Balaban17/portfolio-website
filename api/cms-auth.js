@@ -1,9 +1,28 @@
-const { randomBytes, createHash, timingSafeEqual } = require("node:crypto");
+const { randomBytes, createHash, createHmac, timingSafeEqual } = require("node:crypto");
 
 const origin = "https://enesbalaban.dev";
 const callbackUrl = origin + "/api/cms-auth";
 const cookieName = "__Host-cms-oauth";
 const repository = "Enes-Balaban17/portfolio-website";
+const adminCookie = "__Host-portfolio-admin";
+
+function readCookie(req, name) {
+  return (req.headers.cookie || "").split(";").map(part => part.trim())
+    .find(part => part.startsWith(name + "="))?.slice(name.length + 1);
+}
+
+function signature(value, secret) {
+  return createHmac("sha256", secret).update("portfolio-admin-session:" + value).digest("hex");
+}
+
+function adminSession(req, secret) {
+  try {
+    const [value, mac] = readCookie(req, adminCookie).split(".");
+    if (!/^[a-f0-9]{64}$/.test(mac) || !timingSafeEqual(Buffer.from(mac), Buffer.from(signature(value, secret)))) return null;
+    const data = JSON.parse(Buffer.from(value, "base64url").toString());
+    return data.login === "Enes-Balaban17" && data.expires > Date.now() ? data : null;
+  } catch { return null; }
+}
 
 function cookie(value, maxAge) {
   return `${cookieName}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
@@ -34,17 +53,32 @@ module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  const query = new URL(req.url, origin).searchParams;
+  if (query.has("logout") && req.method === "POST") {
+    if (req.headers.origin !== origin) {
+      res.statusCode = 403;
+      return res.end("Invalid origin");
+    }
+    res.setHeader("Set-Cookie", `${adminCookie}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+    res.statusCode = 204;
+    return res.end();
+  }
   if (req.method !== "GET") {
     res.statusCode = 405;
     res.setHeader("Allow", "GET");
     return res.end("Method not allowed");
   }
-  const query = new URL(req.url, origin).searchParams;
   const clientId = process.env.CMS_GITHUB_CLIENT_ID;
   const clientSecret = process.env.CMS_GITHUB_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
     res.statusCode = 503;
     return res.end("CMS GitHub sign-in is not configured. Set the CMS OAuth credentials in Vercel and redeploy.");
+  }
+  if (query.has("session")) {
+    const session = adminSession(req, clientSecret);
+    res.setHeader("Content-Type", "application/json");
+    res.statusCode = session ? 200 : 401;
+    return res.end(JSON.stringify(session ? { user: { login: session.login } } : { error: "Sign in with GitHub" }));
   }
   if (!query.has("code") && !query.has("state") && !query.has("error")) {
     if (query.get("provider") !== "github") {
@@ -53,7 +87,7 @@ module.exports = async function handler(req, res) {
     }
     const state = randomBytes(32).toString("hex");
     const verifier = randomBytes(32).toString("base64url");
-    const session = Buffer.from(JSON.stringify({ state, verifier, created: Date.now() })).toString("base64url");
+    const session = Buffer.from(JSON.stringify({ state, verifier, created: Date.now(), admin: query.get("login") === "admin" })).toString("base64url");
     res.setHeader("Set-Cookie", cookie(session, 600));
     const url = new URL("https://github.com/login/oauth/authorize");
     url.search = new URLSearchParams({
@@ -105,6 +139,13 @@ module.exports = async function handler(req, res) {
     if (!repoResponse.ok || repo.permissions?.push !== true) {
       res.statusCode = 403;
       return popup(res, "error", { message: "Your GitHub account needs write access to the portfolio repository." });
+    }
+    const value = Buffer.from(JSON.stringify({ login: "Enes-Balaban17", expires: Date.now() + 8 * 60 * 60 * 1000 })).toString("base64url");
+    res.setHeader("Set-Cookie", [cookie("", 0), `${adminCookie}=${value}.${signature(value, clientSecret)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=28800`]);
+    if (session.admin) {
+      res.statusCode = 302;
+      res.setHeader("Location", origin + "/admin/index.html");
+      return res.end();
     }
     return popup(res, "success", { token: data.access_token, provider: "github" });
   } catch {

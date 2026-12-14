@@ -18,7 +18,7 @@ const publicPages = [
   "illustrations.html",
   "minigames.html"
 ];
-const adminPages = ["cms.html", "index.html", "login.html", "messages.html", "new-content.html"];
+const adminPages = ["cms.html", "index.html", "login.html", "supabase-login.html", "messages.html", "new-content.html"];
 const errors = [];
 const titles = new Map();
 const canonicalUrls = new Map();
